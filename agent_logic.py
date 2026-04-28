@@ -5,11 +5,9 @@ from langchain_community.tools import DuckDuckGoSearchResults
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_ollama import ChatOllama
 
-# --- CONFIG ---
 os.environ["OPENAI_API_KEY"] = "NA"
 ollama_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 
-# --- TOOLS ---
 class CustomSearchTool(BaseTool):
     name: str = "DuckDuckGo Search"
     description: str = "Search the internet for facts, news, and trends. Returns results with Links."
@@ -18,7 +16,6 @@ class CustomSearchTool(BaseTool):
 
 search_tool = CustomSearchTool()
 
-# --- LLM CONFIG ---
 crew_llm = LLM(model="ollama/llama3", base_url=ollama_url)
 chat_llm = ChatOllama(model="llama3", base_url=ollama_url)
 

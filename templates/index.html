@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Autonomous Logistics Researcher</title>
-    <!-- Marked for Markdown -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <!-- Mermaid for Graphs -->
     <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
@@ -21,7 +20,6 @@
         .history-item { background: #34495e; padding: 12px; margin-bottom: 8px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; transition: background 0.2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .history-item:hover { background: #1abc9c; }
         
-        /* MAIN CONTENT */
         .main-content { flex: 1; display: flex; flex-direction: column; padding: 20px; max-width: 1000px; margin: 0 auto; width: 100%; }
         .header { text-align: center; margin-bottom: 15px; color: #2c3e50; }
 
@@ -35,7 +33,6 @@
         .bot-msg h1, .bot-msg h2 { color: #2e7d32; margin-top: 5px; }
         .bot-msg strong { color: #000; }
         
-        /* Table Styling */
         table { border-collapse: collapse; width: 100%; margin: 15px 0; background: white; }
         th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
         th { background-color: #2e7d32; color: white; }
@@ -86,14 +83,11 @@
     function handleEnter(e) { if (e.key === "Enter") sendMessage(); }
 
     function renderMessageHTML(rawText) {
-        // 1. Split References
         const splitRegex = /##\s*References/i;
         const parts = rawText.split(splitRegex);
 
-        // 2. Convert Markdown to HTML
         let htmlContent = marked.parse(parts[0]);
 
-        // 3. Handle Sources Dropdown
         if (parts.length > 1 && parts[1].trim().length > 0) {
             let referencesHtml = marked.parse(parts[1]);
             htmlContent += `
@@ -106,25 +100,20 @@
         return htmlContent;
     }
 
-    // Function to find Mermaid code blocks and convert them
     function processMermaidGraphs(container) {
-        // Find all <pre><code> blocks that marked.js created
         let codeBlocks = container.querySelectorAll('pre code.language-mermaid');
         
         codeBlocks.forEach(block => {
-            let graphDefinition = block.textContent; // Get the raw mermaid code
-            let preElement = block.parentElement;    // The <pre> tag
+            let graphDefinition = block.textContent; 
+            let preElement = block.parentElement;    
             
-            // Create a new div for Mermaid
             let div = document.createElement('div');
             div.className = 'mermaid';
             div.textContent = graphDefinition;
             
-            // Replace the <pre> with the new <div>
             preElement.replaceWith(div);
         });
 
-        // Tell Mermaid to render the new divs
         mermaid.run();
     }
 
@@ -165,7 +154,6 @@
                 </div>
                 <div class="message bot-msg"><em>Context loaded. You can now ask follow-up questions.</em></div>
             `;
-            // Process Graphs
             processMermaidGraphs(document.getElementById("report-content"));
             
         } catch (e) { chatBox.innerHTML = "Error loading file."; }
@@ -193,7 +181,6 @@
             
             loader.style.display = "none";
             
-            // Create a temporary container to hold the new message
             let msgDiv = document.createElement('div');
             msgDiv.className = 'message bot-msg';
             msgDiv.innerHTML = renderMessageHTML(data.response);
@@ -201,7 +188,6 @@
             chatBox.appendChild(msgDiv);
             chatBox.scrollTop = chatBox.scrollHeight;
             
-            // Find and Render charts inside this new message
             processMermaidGraphs(msgDiv);
             
             if (data.mode === 'research') loadHistory();

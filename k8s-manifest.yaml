@@ -1,5 +1,4 @@
 ---
-# 1. THE DEPLOYMENT (Runs your Docker container)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -21,19 +20,16 @@ spec:
         ports:
         - containerPort: 5000
         env:
-        # Tells the K8s pod to look for Ollama on your Windows host machine
         - name: OLLAMA_BASE_URL
           value: "http://host.docker.internal:11434"
         volumeMounts:
         - name: reports-volume
           mountPath: /app/reports
       volumes:
-      # For local K8s, we use an emptyDir (temporary storage inside the pod)
       - name: reports-volume
         emptyDir: {}
 
 ---
-# 2. THE SERVICE (Exposes your container to your browser)
 apiVersion: v1
 kind: Service
 metadata:

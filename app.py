@@ -4,14 +4,13 @@ from flask import Flask, render_template, request, jsonify, session
 from agent_logic import get_logistics_research, ask_followup_question
 
 app = Flask(__name__)
-app.secret_key = "logistics_secret_key_123" # Required for session storage
+app.secret_key = "logistics_secret_key_123"
 
 REPORTS_DIR = "reports"
 os.makedirs(REPORTS_DIR, exist_ok=True)
 
 @app.route('/')
 def home():
-    # Start fresh on page load (optional, or keep history)
     session.clear() 
     return render_template('index.html')
 
@@ -34,7 +33,6 @@ def load_report(filename):
         with open(filepath, 'r', encoding='utf-8') as f:
             content = f.read()
         
-        # Set this file as the "Active Context" for follow-ups
         session['active_file'] = filename
         
         return jsonify({'content': content})
@@ -45,7 +43,6 @@ def process_query():
     user_input = request.form['query']
     active_file = session.get('active_file')
 
-    # SCENARIO A: Follow-up Question (Active File Exists)
     if active_file:
         filepath = os.path.join(REPORTS_DIR, active_file)
         if os.path.exists(filepath):
@@ -59,7 +56,6 @@ def process_query():
             # File missing? Reset.
             session.pop('active_file', None)
 
-    # SCENARIO B: New Research Task (No Active File)
     try:
         print(f"--- Starting New Research Task: {user_input} ---")
         report = get_logistics_research(user_input)
@@ -75,7 +71,6 @@ def process_query():
             f.write(f"Date: {datetime.datetime.now()}\n\n")
             f.write(report)
         
-        # Set as active for future follow-ups
         session['active_file'] = filename
         
         final_response = f"{report}\n\n---\n*Report saved. You can now ask follow-up questions about this topic.*"
