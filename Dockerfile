@@ -1,22 +1,12 @@
-FROM python:3.11-slim
-
-# Set the working directory in the container
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOST=0.0.0.0
 WORKDIR /app
-
-# Install system dependencies (needed for some CrewAI tools)
-RUN apt-get update && apt-get install -y build-essential curl
-
-# Copy the requirements file into the container
 COPY requirements.txt .
-
-# Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy the rest of the application code
-COPY . .
-
-# Expose port 5000 for the Flask app
+COPY app.py crew.py ./
+COPY templates/ templates/
+COPY static/ static/
+RUN useradd --create-home --uid 1000 appuser && mkdir reports && chown 1000:1000 reports
+USER 1000
 EXPOSE 5000
-
-# Define the command to run the app
 CMD ["python", "app.py"]
