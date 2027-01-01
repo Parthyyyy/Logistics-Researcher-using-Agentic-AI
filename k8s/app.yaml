@@ -1,0 +1,51 @@
+# For the Kubernetes in Docker Desktop, with Ollama running on the same computer.
+# Build the image first: docker build -t logistics-researcher .
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logistics-researcher-deployment
+spec:
+  replicas: 1 # reports are kept inside the one copy
+  selector:
+    matchLabels:
+      app: logistics-agent
+  template:
+    metadata:
+      labels:
+        app: logistics-agent
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000 # lets the app write to the reports folder
+      containers:
+        - name: logistics-agent-container
+          image: logistics-researcher:latest
+          imagePullPolicy: Never # use the image on this computer
+          ports:
+            - containerPort: 5000
+          env:
+            - name: OLLAMA_BASE_URL
+              value: "http://host.docker.internal:11434"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+          volumeMounts:
+            - name: reports
+              mountPath: /app/reports
+      volumes:
+        - name: reports
+          emptyDir: {} # cleared when the pod is removed
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: logistics-researcher-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: logistics-agent
+  ports:
+    - port: 5000
+      targetPort: 5000

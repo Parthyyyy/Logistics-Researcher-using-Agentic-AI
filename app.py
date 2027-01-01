@@ -1,84 +1,91 @@
+"""Web page for the research crew."""
+
+from __future__ import annotations
+
+import logging
 import os
-import datetime
-from flask import Flask, render_template, request, jsonify, session
-from agent_logic import get_logistics_research, ask_followup_question
+import re
+import secrets
+from datetime import datetime
+from pathlib import Path
 
-app = Flask(__name__)
-app.secret_key = "logistics_secret_key_123"
+from flask import Flask, abort, jsonify, render_template, request, session
 
-REPORTS_DIR = "reports"
-os.makedirs(REPORTS_DIR, exist_ok=True)
+MAX_QUESTION = 500
+REPORT_NAME = re.compile(r"[\w -]+\.md")
+log = logging.getLogger(__name__)
 
-@app.route('/')
-def home():
-    session.clear() 
-    return render_template('index.html')
 
-@app.route('/new_chat')
-def new_chat():
-    session.clear()
-    return jsonify({'status': 'cleared'})
+def create_app(reports: Path, research, answer) -> Flask:
+    """The two functions are passed in, so the tests can run without a language model."""
+    app = Flask(__name__)
+    # Without SECRET_KEY, a new one is made at each start and open chats are forgotten.
+    app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+    app.config.update(SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=64 * 1024)
+    reports.mkdir(parents=True, exist_ok=True)
 
-@app.route('/history')
-def get_history():
-    if not os.path.exists(REPORTS_DIR): return jsonify([])
-    files = [f for f in os.listdir(REPORTS_DIR) if f.endswith('.md')]
-    files.sort(reverse=True)
-    return jsonify(files)
+    def report_path(name: str) -> Path:
+        path = reports / name
+        if not REPORT_NAME.fullmatch(name) or not path.is_file():
+            abort(404)
+        return path
 
-@app.route('/load_report/<filename>')
-def load_report(filename):
-    filepath = os.path.join(REPORTS_DIR, filename)
-    if os.path.exists(filepath):
-        with open(filepath, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
-        session['active_file'] = filename
-        
-        return jsonify({'content': content})
-    return jsonify({'error': 'File not found'}), 404
+    @app.get("/")
+    def home():
+        session.clear()
+        return render_template("index.html")
 
-@app.route('/process_query', methods=['POST'])
-def process_query():
-    user_input = request.form['query']
-    active_file = session.get('active_file')
+    @app.get("/health")
+    def health():
+        return jsonify(status="ok")
 
-    if active_file:
-        filepath = os.path.join(REPORTS_DIR, active_file)
-        if os.path.exists(filepath):
-            with open(filepath, 'r', encoding='utf-8') as f:
-                report_content = f.read()
-            
-            print(f"--- Processing Follow-up on {active_file} ---")
-            answer = ask_followup_question(report_content, user_input)
-            return jsonify({'response': answer, 'mode': 'chat'})
-        else:
-            # File missing? Reset.
-            session.pop('active_file', None)
+    @app.post("/chats")
+    def new_chat():
+        session.clear()
+        return "", 204
 
-    try:
-        print(f"--- Starting New Research Task: {user_input} ---")
-        report = get_logistics_research(user_input)
-        
-        # Save Report
-        safe_topic = "".join(x for x in user_input if x.isalnum() or x in " -_").strip()[:30]
-        timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        filename = f"{timestamp}_{safe_topic}.md"
-        filepath = os.path.join(REPORTS_DIR, filename)
-        
-        with open(filepath, "w", encoding="utf-8") as f:
-            f.write(f"# Research Task: {user_input}\n")
-            f.write(f"Date: {datetime.datetime.now()}\n\n")
-            f.write(report)
-        
-        session['active_file'] = filename
-        
-        final_response = f"{report}\n\n---\n*Report saved. You can now ask follow-up questions about this topic.*"
-        return jsonify({'response': final_response, 'mode': 'research', 'filename': filename})
+    @app.get("/reports")
+    def list_reports():
+        return jsonify(sorted((p.name for p in reports.glob("*.md")), reverse=True))
 
-    except Exception as e:
-        print(f"Error: {e}")
-        return jsonify({'response': f"An error occurred: {str(e)}"})
+    @app.get("/reports/<name>")
+    def open_report(name: str):
+        content = report_path(name).read_text(encoding="utf-8")
+        session["report"] = name
+        return jsonify(content=content)
 
-if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    @app.post("/messages")
+    def message():
+        text = str((request.get_json(silent=True) or {}).get("text", "")).strip()
+        if not text or len(text) > MAX_QUESTION:
+            return jsonify(error=f"Write a question of up to {MAX_QUESTION} characters."), 400
+        current = session.get("report")
+        try:
+            if current and (reports / current).is_file():
+                return jsonify(text=answer((reports / current).read_text(encoding="utf-8"), text), kind="answer")
+            report = research(text)
+        except Exception:
+            log.exception("The language model failed")
+            return jsonify(error="The language model didn't answer. Check that Ollama is running, then try again."), 502
+        topic = re.sub(r"[^A-Za-z0-9 -]", "", text)[:40].strip() or "report"
+        name = f"{datetime.now():%Y-%m-%d_%H-%M-%S}_{topic}.md"
+        (reports / name).write_text(f"# {text}\n\n{report}\n", encoding="utf-8")
+        session["report"] = name
+        return jsonify(text=report, kind="report")
+
+    return app
+
+
+def main() -> None:
+    from waitress import serve
+
+    from crew import answer, research
+
+    logging.basicConfig(level=logging.INFO)
+    host, port = os.getenv("HOST", "127.0.0.1"), int(os.getenv("PORT", "5000"))
+    print(f"Open http://localhost:{port}")
+    serve(create_app(Path(os.getenv("REPORTS_DIR", "reports")), research, answer), host=host, port=port)
+
+
+if __name__ == "__main__":
+    main()

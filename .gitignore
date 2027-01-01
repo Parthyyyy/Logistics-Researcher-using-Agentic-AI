@@ -1,6 +1,13 @@
-venv/
-env/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+venv/
+.venv/
 .env
+*.pem
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
 reports/
